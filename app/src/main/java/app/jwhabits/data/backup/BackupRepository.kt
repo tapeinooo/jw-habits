@@ -50,6 +50,7 @@ class BackupRepository(
             dayRecords = db.dayRecordDao().getAll().map { it.toDto() },
             serviceRecords = db.serviceDao().getAllRecords().map { it.toDto() },
             serviceMonths = db.serviceDao().getAllMonths().map { it.toDto() },
+            notes = db.noteDao().getAll().map { it.toDto() },
         )
         return BackupCodec.encode(file)
     }
@@ -85,7 +86,9 @@ class BackupRepository(
         val days = file.dayRecords.map { it.toEntity() }
         val records = file.serviceRecords.map { it.toEntity() }
         val months = file.serviceMonths.map { it.toEntity() }
+        val notes = file.notes.map { it.toEntity() }
         db.withTransaction {
+            db.noteDao().deleteAll()
             db.unitRecordDao().deleteAll()
             db.dayRecordDao().deleteAll()
             db.materialDao().deleteAll()
@@ -95,6 +98,7 @@ class BackupRepository(
             db.habitDao().restoreAll(habits)
             db.materialDao().restoreAll(materials)
             db.unitRecordDao().restoreAll(units)
+            db.noteDao().restoreAll(notes)
             db.dayRecordDao().restoreAll(days)
             db.serviceDao().restoreRecords(records)
             db.serviceDao().restoreMonths(months)

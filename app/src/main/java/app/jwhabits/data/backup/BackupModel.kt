@@ -5,6 +5,7 @@ import app.jwhabits.data.HabitEntity
 import app.jwhabits.data.HabitKind
 import app.jwhabits.data.MaterialEntity
 import app.jwhabits.data.MaterialTemplate
+import app.jwhabits.data.NoteEntity
 import app.jwhabits.data.ServiceMonthEntity
 import app.jwhabits.data.ServiceRecordEntity
 import app.jwhabits.data.ServiceRole
@@ -82,6 +83,17 @@ data class ServiceMonthDto(
 )
 
 @Serializable
+data class NoteDto(
+    val id: Long,
+    val materialId: Long,
+    val round: Int,
+    val unitIndex: Int? = null,
+    val date: String,
+    val text: String,
+    val updatedAt: Long = 0,
+)
+
+@Serializable
 data class BackupFile(
     val format: String = BackupCodec.FORMAT,
     val schemaVersion: Int = BackupCodec.SCHEMA_VERSION,
@@ -95,6 +107,8 @@ data class BackupFile(
     val dayRecords: List<DayRecordDto>,
     val serviceRecords: List<ServiceRecordDto>,
     val serviceMonths: List<ServiceMonthDto>,
+    /** ひとこと。古いバックアップにはない（空として読む） */
+    val notes: List<NoteDto> = emptyList(),
 )
 
 // --- entity <-> DTO ---
@@ -116,6 +130,9 @@ fun ServiceRecordDto.toEntity() = ServiceRecordEntity(id, parseDate(date), start
 
 fun ServiceMonthEntity.toDto() = ServiceMonthDto(yearMonth, bibleStudies, role)
 fun ServiceMonthDto.toEntity() = ServiceMonthEntity(yearMonth, bibleStudies, role)
+
+fun NoteEntity.toDto() = NoteDto(id, materialId, round, unitIndex, date.toString(), text, updatedAt)
+fun NoteDto.toEntity() = NoteEntity(id, materialId, round, unitIndex, parseDate(date), text, updatedAt)
 
 private fun parseDate(s: String): LocalDate =
     try { LocalDate.parse(s) } catch (e: Exception) { throw BackupException("日付が正しくありません（$s）") }
@@ -167,5 +184,6 @@ object BackupCodec {
         file.unitRecords.forEach { it.toEntity() }
         file.dayRecords.forEach { it.toEntity() }
         file.serviceRecords.forEach { it.toEntity() }
+        file.notes.forEach { it.toEntity() }
     }
 }

@@ -69,7 +69,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.jwhabits.domain.JwLibrary
 import app.jwhabits.domain.ReadingProgress
-import app.jwhabits.ui.LocalUndoer
+import app.jwhabits.ui.notes.LocalNoteEditor
+import app.jwhabits.ui.notes.NoteDot
+import app.jwhabits.ui.notes.rememberOfferNote
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalDate
@@ -127,13 +129,13 @@ fun NextRowFor(
     onClickLabel: ((Int) -> Unit)? = null,
 ) {
     val material = state.material ?: return
-    val undoer = LocalUndoer.current
+    val offer = rememberOfferNote()
     val context = LocalContext.current
     val caption = if (showTitle) material.title else null
     if (state.countless) {
         NextUnitRow(
             label = "今日記録", caption = caption, modifier = modifier,
-            onCheck = { vm.addLog(undoer::offer) }, onClickLabel = null,
+            onCheck = { vm.addLog(offer) }, onClickLabel = null,
             onLongPressLabel = { openLink(context, state.linkFor(null)) },
         )
         return
@@ -142,7 +144,7 @@ fun NextRowFor(
     if (state.allDone) return
     NextUnitRow(
         label = "次：${state.nameOf(next)}", caption = caption, modifier = modifier,
-        onCheck = { vm.toggle(next, undoer::offer) },
+        onCheck = { vm.toggle(next, offer) },
         onClickLabel = onClickLabel?.let { f -> { f(next) } },
         onLongPressLabel = { openLink(context, state.linkFor(next)) },
     )
@@ -316,9 +318,10 @@ fun UnitCells(
     onPickDate: (Int) -> Unit,
     modifier: Modifier,
     labelOf: (Int) -> String = { "$it" },
-    onLongPress: ((Int) -> Unit)? = null,
 ) {
-    val undoer = LocalUndoer.current
+    val offer = rememberOfferNote()
+    val editor = LocalNoteEditor.current
+    var menuFor by remember { mutableStateOf<Int?>(null) }
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val gridState = rememberLazyGridState()
@@ -372,7 +375,7 @@ fun UnitCells(
                     val s = dragStart
                     val e = dragEnd
                     if (s != null && e != null) {
-                        vm.markRange(ReadingProgress.range(s, e).map(indexOf), undoer::offer)
+                        vm.markRange(ReadingProgress.range(s, e).map(indexOf), offer)
                     }
                     dragStart = null; dragEnd = null
                 },
@@ -406,10 +409,10 @@ fun UnitCells(
             }
             val clickMod = when (mode) {
                 GridMode.NORMAL -> Modifier.combinedClickable(
-                    onClick = { vm.toggle(index, undoer::offer) },
+                    onClick = { vm.toggle(index, offer) },
                     onLongClick = {
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onLongPress?.invoke(cell) ?: openLink(context, state.linkFor(index))
+                        menuFor = cell
                     },
                 )
                 GridMode.DATE -> Modifier.combinedClickable(onClick = { onPickDate(index) })
@@ -425,8 +428,26 @@ fun UnitCells(
                         Text(shortDate(record.date, today), color = fg.copy(alpha = 0.8f), fontSize = 9.sp)
                     }
                 }
+                if (index in state.notes) {
+                    NoteDot(onFilled = record != null || isPainted, modifier = Modifier.align(Alignment.TopEnd).padding(5.dp))
+                }
+                UnitLongPressMenu(
+                    expanded = menuFor == cell,
+                    onDismiss = { menuFor = null },
+                    onLink = { openLink(context, state.linkFor(index)) },
+                    onNote = { state.noteTargetFor(index, state.today)?.let(editor.open) },
+                )
             }
         }
+    }
+}
+
+/** 長押しで出るメニュー：リンクを開く／ひとこと。 */
+@Composable
+fun UnitLongPressMenu(expanded: Boolean, onDismiss: () -> Unit, onLink: () -> Unit, onNote: () -> Unit) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        DropdownMenuItem(text = { Text("ひとこと") }, onClick = { onDismiss(); onNote() })
+        DropdownMenuItem(text = { Text("リンクを開く") }, onClick = { onDismiss(); onLink() })
     }
 }
 
@@ -452,7 +473,9 @@ fun UnitRows(
     onPickDate: (Int) -> Unit,
     modifier: Modifier,
 ) {
-    val undoer = LocalUndoer.current
+    val offer = rememberOfferNote()
+    val editor = LocalNoteEditor.current
+    var menuFor by remember { mutableStateOf<Int?>(null) }
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val today = vm.today()
@@ -476,10 +499,10 @@ fun UnitRows(
             val click = when (mode) {
                 GridMode.DATE -> Modifier.combinedClickable(onClick = { onPickDate(index) })
                 else -> Modifier.combinedClickable(
-                    onClick = { vm.toggle(index, undoer::offer) },
+                    onClick = { vm.toggle(index, offer) },
                     onLongClick = {
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        openLink(context, state.linkFor(index))
+                        menuFor = index
                     },
                 )
             }
@@ -500,9 +523,16 @@ fun UnitRows(
                     style = MaterialTheme.typography.bodyLarge,
                     color = if (record != null) scheme.onSurfaceVariant else scheme.onSurface,
                 )
+                if (index in state.notes) NoteDot(onFilled = false, modifier = Modifier.padding(end = 8.dp), size = 8)
                 if (record != null) {
                     Text(shortDate(record.date, today), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                 }
+                UnitLongPressMenu(
+                    expanded = menuFor == index,
+                    onDismiss = { menuFor = null },
+                    onLink = { openLink(context, state.linkFor(index)) },
+                    onNote = { state.noteTargetFor(index, state.today)?.let(editor.open) },
+                )
             }
         }
     }

@@ -11,7 +11,20 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarData
+import androidx.compose.material3.SnackbarDefaults
+import androidx.compose.material3.SnackbarVisuals
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.text.style.TextOverflow
+import app.jwhabits.data.NoteTarget
+import app.jwhabits.ui.notes.LocalNoteEditor
+import app.jwhabits.ui.notes.NoteEditor
+import app.jwhabits.ui.notes.NoteListScreen
+import app.jwhabits.ui.notes.NoteSheet
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -60,13 +73,49 @@ class Undoer(private val host: SnackbarHostState, private val scope: CoroutineSc
         }
     }
 
-    fun offer(message: String, undo: suspend () -> Unit) {
+    /** note があれば「ひとこと」も出す（押すと note が呼ばれる）。 */
+    fun offer(message: String, undo: suspend () -> Unit, note: (() -> Unit)? = null) {
         scope.launch {
             host.currentSnackbarData?.dismiss()
-            val r = host.showSnackbar(message, actionLabel = "元に戻す", duration = SnackbarDuration.Short)
+            val visuals = UndoVisuals(message, note)
+            val r = host.showSnackbar(visuals)
             if (r == SnackbarResult.ActionPerformed) undo()
         }
     }
+}
+
+/** 「元に戻す」（と、あれば「ひとこと」）つきのスナックバーの中身。 */
+private class UndoVisuals(override val message: String, val note: (() -> Unit)?) : SnackbarVisuals {
+    override val actionLabel: String = "元に戻す"
+    override val withDismissAction: Boolean = false
+    // 「ひとこと」を押す時間を取るため、ついているときは長め
+    override val duration: SnackbarDuration = if (note != null) SnackbarDuration.Long else SnackbarDuration.Short
+}
+
+/** SnackbarHost の中身。「ひとこと」があるときだけ2つのボタンを並べる。 */
+@Composable
+private fun UndoSnackbar(data: SnackbarData) {
+    val note = (data.visuals as? UndoVisuals)?.note
+    if (note == null) {
+        Snackbar(data)
+        return
+    }
+    Snackbar(
+        modifier = Modifier.padding(12.dp),
+        actionOnNewLine = true,
+        action = {
+            Row {
+                TextButton(
+                    onClick = { data.dismiss(); note() },
+                    colors = ButtonDefaults.textButtonColors(contentColor = SnackbarDefaults.actionColor),
+                ) { Text("ひとこと") }
+                TextButton(
+                    onClick = { data.performAction() },
+                    colors = ButtonDefaults.textButtonColors(contentColor = SnackbarDefaults.actionColor),
+                ) { Text(data.visuals.actionLabel.orEmpty()) }
+            }
+        },
+    ) { Text(data.visuals.message, maxLines = 2, overflow = TextOverflow.Ellipsis) }
 }
 
 val LocalUndoer = staticCompositionLocalOf<Undoer> { error("Undoer not provided") }
@@ -87,10 +136,13 @@ fun AppRoot(
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val undoer = remember { Undoer(snackbar, scope) }
+    var noteTarget by remember { mutableStateOf<NoteTarget?>(null) }
+    var showNotes by rememberSaveable { mutableStateOf(false) }
+    val noteEditor = remember { NoteEditor { noteTarget = it } }
 
-    CompositionLocalProvider(LocalUndoer provides undoer) {
+    CompositionLocalProvider(LocalUndoer provides undoer, LocalNoteEditor provides noteEditor) {
         Scaffold(
-            snackbarHost = { SnackbarHost(snackbar) },
+            snackbarHost = { SnackbarHost(snackbar) { UndoSnackbar(it) } },
             bottomBar = {
                 NavigationBar {
                     Tab.entries.forEach { t ->
@@ -116,6 +168,7 @@ fun AppRoot(
                             onOpenBible = { tab = Tab.BIBLE },
                             onOpenStudy = { tab = Tab.STUDY },
                             onOpenSettings = { showSettings = true },
+                            onOpenNotes = { showNotes = true },
                         )
                         Tab.BIBLE -> BibleScreen()
                         Tab.STUDY -> StudyScreen()
@@ -125,6 +178,8 @@ fun AppRoot(
             }
             }
         }
+        if (showNotes) NoteListScreen(onBack = { showNotes = false })
+        noteTarget?.let { t -> NoteSheet(t, onDismiss = { noteTarget = null }) }
         pendingShare.value?.let { payload ->
             val study: StudyViewModel = viewModel(factory = StudyViewModel.Factory)
             ShareReceiveDialog(payload, study) { saved ->

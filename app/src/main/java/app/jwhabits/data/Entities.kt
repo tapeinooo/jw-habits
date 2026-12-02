@@ -91,3 +91,22 @@ data class ServiceMonthEntity(
     val bibleStudies: Int = 0,
     val role: ServiceRole = ServiceRole.REGULAR_PIONEER,
 )
+
+/**
+ * 「ひとこと」メモ。章・項に付ける（数を決めない資料は日ごとに1つ。そのとき unitIndex は null）。
+ * 記録とは別のもの：記録を元に戻してもメモは消えない。
+ */
+@Entity(
+    tableName = "note",
+    foreignKeys = [ForeignKey(MaterialEntity::class, ["id"], ["materialId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index(value = ["materialId", "round", "unitIndex"]), Index("date")],
+)
+data class NoteEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val materialId: Long,
+    val round: Int,
+    val unitIndex: Int?,
+    val date: LocalDate,
+    val text: String,
+    val updatedAt: Long,
+)

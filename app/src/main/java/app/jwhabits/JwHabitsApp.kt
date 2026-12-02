@@ -4,6 +4,7 @@ import android.app.Application
 import app.jwhabits.data.AppDatabase
 import app.jwhabits.data.CalendarRepository
 import app.jwhabits.data.backup.BackupRepository
+import app.jwhabits.data.NoteRepository
 import app.jwhabits.data.ServicePrefs
 import app.jwhabits.data.ServiceRepository
 import app.jwhabits.data.StudyPrefs
@@ -35,6 +36,7 @@ class JwHabitsApp : Application() {
     val service: ServiceRepository by lazy { ServiceRepository(db, clock) }
     val backup: BackupRepository by lazy { BackupRepository(this, db, clock, studyPrefs, servicePrefs) }
     val calendar: CalendarRepository by lazy { CalendarRepository(db, clock) }
+    val notes: NoteRepository by lazy { NoteRepository(db) }
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 

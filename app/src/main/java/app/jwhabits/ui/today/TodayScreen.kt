@@ -64,6 +64,7 @@ fun TodayScreen(
     onOpenBible: () -> Unit,
     onOpenStudy: () -> Unit,
     onOpenSettings: () -> Unit = {},
+    onOpenNotes: () -> Unit = {},
     bible: UnitViewModel = viewModel(
         key = UnitViewModel.key(AppDatabase.MATERIAL_BIBLE_READING),
         factory = UnitViewModel.factory(AppDatabase.MATERIAL_BIBLE_READING),
@@ -78,6 +79,7 @@ fun TodayScreen(
     val currentId by study.currentId.collectAsStateWithLifecycle()
     val monthMinutes by service.currentMonthMinutes.collectAsStateWithLifecycle()
     val cal by calendar.state.collectAsStateWithLifecycle()
+    val noteCount by calendar.noteCount.collectAsStateWithLifecycle()
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -123,8 +125,21 @@ fun TodayScreen(
             "通読 ${cal.bibleStreak}日連続".takeIf { cal.bibleStreak >= 2 },
             "研究 ${cal.studyStreak}日連続".takeIf { cal.studyStreak >= 2 },
         )
+        NotesEntry(noteCount, onOpenNotes)
+
         streaks.forEach {
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+        }
+    }
+}
+
+/** 「ひとこと  n件 ›」。一覧を開く小さな行。 */
+@Composable
+private fun NotesEntry(count: Int, onClick: () -> Unit) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("ひとこと", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            Text("${count}件 ›", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

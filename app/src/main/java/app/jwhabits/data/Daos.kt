@@ -33,6 +33,9 @@ interface MaterialDao {
     @Query("SELECT * FROM material ORDER BY id")
     suspend fun getAll(): List<MaterialEntity>
 
+    @Query("SELECT * FROM material ORDER BY id")
+    fun observeAll(): Flow<List<MaterialEntity>>
+
     @Query("DELETE FROM material")
     suspend fun deleteAll()
 
@@ -189,4 +192,39 @@ interface ServiceDao {
 
     @Insert
     suspend fun restoreMonths(months: List<ServiceMonthEntity>)
+}
+
+@Dao
+interface NoteDao {
+    @Query("SELECT * FROM note WHERE materialId = :materialId AND round = :round AND unitIndex = :unitIndex LIMIT 1")
+    suspend fun getUnit(materialId: Long, round: Int, unitIndex: Int): NoteEntity?
+
+    /** 数を決めない資料：日ごとに1つ。 */
+    @Query("SELECT * FROM note WHERE materialId = :materialId AND unitIndex IS NULL AND date = :date LIMIT 1")
+    suspend fun getByDate(materialId: Long, date: LocalDate): NoteEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(note: NoteEntity): Long
+
+    @Query("DELETE FROM note WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("SELECT * FROM note WHERE materialId = :materialId AND round = :round")
+    fun observeRound(materialId: Long, round: Int): Flow<List<NoteEntity>>
+
+    @Query("SELECT * FROM note ORDER BY date DESC, updatedAt DESC, id DESC")
+    fun observeAll(): Flow<List<NoteEntity>>
+
+    /** 前の周までの同じ単位のメモ（新しい周が先）。「前回のひとこと」。 */
+    @Query("SELECT * FROM note WHERE materialId = :materialId AND unitIndex = :unitIndex AND round < :round ORDER BY round DESC, updatedAt DESC LIMIT :limit")
+    suspend fun getPrevious(materialId: Long, unitIndex: Int, round: Int, limit: Int): List<NoteEntity>
+
+    @Query("SELECT * FROM note ORDER BY id")
+    suspend fun getAll(): List<NoteEntity>
+
+    @Query("DELETE FROM note")
+    suspend fun deleteAll()
+
+    @Insert
+    suspend fun restoreAll(notes: List<NoteEntity>)
 }

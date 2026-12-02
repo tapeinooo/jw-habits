@@ -5,6 +5,7 @@ import app.jwhabits.data.HabitEntity
 import app.jwhabits.data.HabitKind
 import app.jwhabits.data.MaterialEntity
 import app.jwhabits.data.MaterialTemplate
+import app.jwhabits.data.NoteEntity
 import app.jwhabits.data.ServiceMonthEntity
 import app.jwhabits.data.ServiceRecordEntity
 import app.jwhabits.data.ServiceRole
@@ -15,6 +16,9 @@ import app.jwhabits.data.backup.BackupFile
 import app.jwhabits.data.backup.BackupSettings
 import app.jwhabits.data.backup.toDto
 import app.jwhabits.data.backup.toEntity
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -26,7 +30,7 @@ class BackupTest {
     private val d = LocalDate.of(2026, 11, 13)
 
     private fun sample() = BackupFile(
-        dbVersion = 2,
+        dbVersion = 3,
         appVersion = "0.5.0",
         exportedAt = "2026-11-13T09:30:00+09:00",
         settings = BackupSettings(5, 7L, ServiceRole.AUXILIARY_PIONEER, 700, 50),
@@ -42,6 +46,10 @@ class BackupTest {
             ServiceRecordEntity(2, d, minutes = 45).toDto(),
         ),
         serviceMonths = listOf(ServiceMonthEntity("2026-11", 2, ServiceRole.PUBLISHER).toDto()),
+        notes = listOf(
+            NoteEntity(1, 1, 1, 0, d, "逃げても神は追ってくる", 1000L).toDto(),
+            NoteEntity(2, 7, 2, null, d, "記録だけの資料のメモ", 2000L).toDto(),
+        ),
     )
 
     private fun failure(text: String): String =
@@ -97,5 +105,29 @@ class BackupTest {
         assertEquals(s, s.toDto().toEntity())
         val mo = ServiceMonthEntity("2026-11", 3, ServiceRole.AUXILIARY_PIONEER)
         assertEquals(mo, mo.toDto().toEntity())
+    }
+
+    @Test fun notesRoundTripAndMapping() {
+        val text = BackupCodec.encode(sample())
+        assertTrue(text.contains("\"notes\""))
+        val back = BackupCodec.decode(text)
+        assertEquals(2, back.notes.size)
+        assertNull(back.notes[1].unitIndex)
+        val n = NoteEntity(1, 1, 1, 0, d, "x", 5L)
+        assertEquals(n, n.toDto().toEntity())
+    }
+
+    @Test fun oldBackupWithoutNotesStillImports() {
+        val obj = Json.parseToJsonElement(BackupCodec.encode(sample())).jsonObject
+        assertTrue(obj.containsKey("notes"))
+        val old = JsonObject(obj - "notes").toString()
+        val back = BackupCodec.decode(old)
+        assertEquals(emptyList<Any>(), back.notes)
+        assertEquals(sample().materials, back.materials)
+    }
+
+    @Test fun rejectsBadNoteDate() {
+        val text = BackupCodec.encode(sample()).replace("\"date\": \"2026-11-13\"", "\"date\": \"nope\"")
+        assertTrue(failure(text).contains("日付"))
     }
 }

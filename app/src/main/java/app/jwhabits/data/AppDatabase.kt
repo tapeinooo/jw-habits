@@ -18,7 +18,7 @@ class Converters {
 @Database(
     entities = [
         HabitEntity::class, MaterialEntity::class, UnitRecordEntity::class,
-        DayRecordEntity::class, ServiceRecordEntity::class, ServiceMonthEntity::class,
+        DayRecordEntity::class, ServiceRecordEntity::class, ServiceMonthEntity::class, NoteEntity::class,
     ],
     version = AppDatabase.VERSION,
     exportSchema = true,
@@ -30,9 +30,10 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun unitRecordDao(): UnitRecordDao
     abstract fun dayRecordDao(): DayRecordDao
     abstract fun serviceDao(): ServiceDao
+    abstract fun noteDao(): NoteDao
 
     companion object {
-        const val VERSION = 2
+        const val VERSION = 3
         const val HABIT_BIBLE_READING = 1L
         const val HABIT_STUDY = 2L
         const val HABIT_SERVICE = 3L
@@ -44,10 +45,23 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `note` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`materialId` INTEGER NOT NULL, `round` INTEGER NOT NULL, `unitIndex` INTEGER, " +
+                        "`date` TEXT NOT NULL, `text` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, " +
+                        "FOREIGN KEY(`materialId`) REFERENCES `material`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_note_materialId_round_unitIndex` ON `note` (`materialId`, `round`, `unitIndex`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_note_date` ON `note` (`date`)")
+            }
+        }
+
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "jw-habits.db")
                 .addCallback(Seed)
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }
 

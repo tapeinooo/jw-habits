@@ -7,6 +7,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.jwhabits.JwHabitsApp
 import app.jwhabits.data.CalendarRepository
+import app.jwhabits.data.NoteRepository
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOf
 import app.jwhabits.domain.Streak
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,7 +33,11 @@ data class CalendarUiState(
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class TodayViewModel(private val repo: CalendarRepository, initialToday: LocalDate) : ViewModel() {
+class TodayViewModel(
+    private val repo: CalendarRepository,
+    initialToday: LocalDate,
+    notes: NoteRepository? = null,
+) : ViewModel() {
     private val month = MutableStateFlow(YearMonth.from(initialToday))
 
     val state: StateFlow<CalendarUiState> = month.flatMapLatest { ym ->
@@ -45,6 +52,10 @@ class TodayViewModel(private val repo: CalendarRepository, initialToday: LocalDa
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CalendarUiState(month.value, initialToday))
 
+    /** 「ひとこと」の件数（今日の画面の入口に出す） */
+    val noteCount: StateFlow<Int> = (notes?.items?.map { it.size } ?: flowOf(0))
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
     val selectedMonth: StateFlow<YearMonth> = month
 
     fun moveMonth(delta: Int) { month.value = month.value.plusMonths(delta.toLong()) }
@@ -53,7 +64,7 @@ class TodayViewModel(private val repo: CalendarRepository, initialToday: LocalDa
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as JwHabitsApp
-                TodayViewModel(app.calendar, app.clock.today())
+                TodayViewModel(app.calendar, app.clock.today(), app.notes)
             }
         }
     }

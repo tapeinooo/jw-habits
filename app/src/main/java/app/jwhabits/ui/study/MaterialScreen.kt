@@ -39,6 +39,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.jwhabits.data.MaterialTemplate
 import app.jwhabits.ui.LocalUndoer
+import app.jwhabits.ui.notes.LocalNoteEditor
+import app.jwhabits.ui.notes.NoteDot
+import app.jwhabits.ui.notes.rememberOfferNote
 import app.jwhabits.ui.bible.BibleUnits
 import app.jwhabits.ui.units.UnitGrid
 import app.jwhabits.ui.units.UnitTopBar
@@ -116,6 +119,8 @@ private fun CountlessLog(
     menuExtras: @Composable ColumnScope.(close: () -> Unit) -> Unit,
 ) {
     val undoer = LocalUndoer.current
+    val offer = rememberOfferNote()
+    val editor = LocalNoteEditor.current
     val context = LocalContext.current
     val today = vm.today()
     Column(Modifier.fillMaxSize()) {
@@ -126,17 +131,18 @@ private fun CountlessLog(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Button(onClick = { vm.addLog(undoer::offer) }, modifier = Modifier.fillMaxWidth()) { Text("今日記録") }
+            Button(onClick = { vm.addLog(offer) }, modifier = Modifier.fillMaxWidth()) { Text("今日記録") }
         }
         LazyColumn(Modifier.weight(1f).padding(top = 8.dp)) {
             items(state.log, key = { it.id }) { r ->
                 Row(
                     Modifier.fillMaxWidth()
-                        .combinedClickable(onClick = {}, onLongClick = { openLink(context, state.linkFor(r.unitIndex)) })
+                        .combinedClickable(onClick = { state.countlessNoteTarget(r.date)?.let(editor.open) }, onLongClick = { openLink(context, state.linkFor(r.unitIndex)) })
                         .padding(start = 16.dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("${r.unitIndex + 1}件目", Modifier.weight(1f))
+                    if (r.date in state.noteDates) NoteDot(onFilled = false, modifier = Modifier.padding(end = 8.dp), size = 8)
                     Text(shortDate(r.date, today) + if (r.link != null) "  リンクあり" else "", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     IconButton(onClick = { vm.removeLog(r, undoer::offer) }) { Icon(Icons.Filled.Delete, "この記録を削除") }
                 }
