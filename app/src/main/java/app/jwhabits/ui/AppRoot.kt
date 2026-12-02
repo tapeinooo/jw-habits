@@ -53,6 +53,7 @@ import app.jwhabits.ui.study.ShareReceiveDialog
 import app.jwhabits.ui.study.StudyScreen
 import app.jwhabits.ui.study.StudyViewModel
 import app.jwhabits.ui.today.TodayScreen
+import app.jwhabits.ui.units.UnitViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -179,7 +180,13 @@ fun AppRoot(
             }
         }
         if (showNotes) NoteListScreen(onBack = { showNotes = false })
-        noteTarget?.let { t -> NoteSheet(t, onDismiss = { noteTarget = null }) }
+        noteTarget?.let { t ->
+            // 単位のひとこと：同じ資料の画面と同じ ViewModel を使い、「読んだ」の行も出す
+            val unitVm: UnitViewModel? = if (t.unitIndex != null) {
+                viewModel(key = UnitViewModel.key(t.materialId), factory = UnitViewModel.factory(t.materialId))
+            } else null
+            NoteSheet(t, unitVm, onDismiss = { noteTarget = null })
+        }
         pendingShare.value?.let { payload ->
             val study: StudyViewModel = viewModel(factory = StudyViewModel.Factory)
             ShareReceiveDialog(payload, study) { saved ->

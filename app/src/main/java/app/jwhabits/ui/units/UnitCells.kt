@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.sp
 import app.jwhabits.domain.JwLibrary
 import app.jwhabits.domain.ReadingProgress
 import app.jwhabits.ui.notes.LocalNoteEditor
+import app.jwhabits.ui.notes.NoteEditor
 import app.jwhabits.ui.notes.NoteDot
 import app.jwhabits.ui.notes.rememberOfferNote
 import kotlinx.coroutines.delay
@@ -264,6 +265,7 @@ fun UnitGrid(
         if (mode != GridMode.NORMAL) ModeBanner(mode, unit) { mode = GridMode.NORMAL }
         Spacer(Modifier.height(8.dp))
         if (rows) {
+            UnitHint()
             UnitRows(state, mode, vm, onPickDate = { dateTarget = it }, modifier = Modifier.weight(1f))
         } else {
             UnitCells(
@@ -275,6 +277,7 @@ fun UnitGrid(
                 onPickDate = { dateTarget = it },
                 modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
             )
+            UnitHint()
         }
     }
 
@@ -303,7 +306,7 @@ fun NextRoundDialog(round: Int, onDismiss: () -> Unit, onStart: () -> Unit) {
 
 /**
  * 番号のマス目（1..count）。indexOf は「マスの番号 → 単位の番号（0始まり）」。
- * 通常：タップで記録／取り消し、長押しでリンク。
+ * 通常：タップでリンク（JW Library）、長押しで「読んだ・ひとこと」シート。
  * なぞる：指を置いたマスから今のマスまでを範囲として塗り、離すと記録する（端に来たら自動でスクロール）。
  * 日付：タップで日付を選ぶ。
  */
@@ -321,7 +324,6 @@ fun UnitCells(
 ) {
     val offer = rememberOfferNote()
     val editor = LocalNoteEditor.current
-    var menuFor by remember { mutableStateOf<Int?>(null) }
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val gridState = rememberLazyGridState()
@@ -409,10 +411,10 @@ fun UnitCells(
             }
             val clickMod = when (mode) {
                 GridMode.NORMAL -> Modifier.combinedClickable(
-                    onClick = { vm.toggle(index, offer) },
+                    onClick = { tapUnit(context, state, index, editor) },
                     onLongClick = {
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        menuFor = cell
+                        openUnitSheet(state, index, editor)
                     },
                 )
                 GridMode.DATE -> Modifier.combinedClickable(onClick = { onPickDate(index) })
@@ -431,24 +433,31 @@ fun UnitCells(
                 if (index in state.notes) {
                     NoteDot(onFilled = record != null || isPainted, modifier = Modifier.align(Alignment.TopEnd).padding(5.dp))
                 }
-                UnitLongPressMenu(
-                    expanded = menuFor == cell,
-                    onDismiss = { menuFor = null },
-                    onLink = { openLink(context, state.linkFor(index)) },
-                    onNote = { state.noteTargetFor(index, state.today)?.let(editor.open) },
-                )
             }
         }
     }
 }
 
-/** 長押しで出るメニュー：リンクを開く／ひとこと。 */
+/** 押す：その単位のリンクを JW Library で開く（記録は変えない）。リンクがなければシートを開く。 */
+private fun tapUnit(context: android.content.Context, state: UnitUiState, index: Int, editor: NoteEditor) {
+    val link = state.linkFor(index)
+    if (link != null) openLink(context, link) else openUnitSheet(state, index, editor)
+}
+
+/** 長押し：「読んだ」とひとこと のシートを開く。 */
+private fun openUnitSheet(state: UnitUiState, index: Int, editor: NoteEditor) {
+    state.noteTargetFor(index, state.today)?.copy(autoFocus = false)?.let(editor.open)
+}
+
+/** グリッドの下／一覧の上に出す操作の説明。 */
 @Composable
-fun UnitLongPressMenu(expanded: Boolean, onDismiss: () -> Unit, onLink: () -> Unit, onNote: () -> Unit) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        DropdownMenuItem(text = { Text("ひとこと") }, onClick = { onDismiss(); onNote() })
-        DropdownMenuItem(text = { Text("リンクを開く") }, onClick = { onDismiss(); onLink() })
-    }
+fun UnitHint(modifier: Modifier = Modifier) {
+    Text(
+        "押す：JW Libraryで開く　長押し：読んだ・ひとこと",
+        modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /** 指の位置にあるマスの番号（1始まり）。 */
@@ -462,7 +471,7 @@ fun shortDate(d: LocalDate, today: LocalDate): String =
     if (d.year == today.year) "${d.monthValue}/${d.dayOfMonth}" else "${d.year % 100}/${d.monthValue}/${d.dayOfMonth}"
 
 /**
- * 見出しの一覧（1行に1つ）。通常：タップで記録／取り消し、長押しでその見出しのページ。日付：タップで日付を選ぶ。
+ * 見出しの一覧（1行に1つ）。通常：タップでリンク、長押しで「読んだ・ひとこと」シート。日付：タップで日付を選ぶ。
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -473,9 +482,7 @@ fun UnitRows(
     onPickDate: (Int) -> Unit,
     modifier: Modifier,
 ) {
-    val offer = rememberOfferNote()
     val editor = LocalNoteEditor.current
-    var menuFor by remember { mutableStateOf<Int?>(null) }
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val today = vm.today()
@@ -499,10 +506,10 @@ fun UnitRows(
             val click = when (mode) {
                 GridMode.DATE -> Modifier.combinedClickable(onClick = { onPickDate(index) })
                 else -> Modifier.combinedClickable(
-                    onClick = { vm.toggle(index, offer) },
+                    onClick = { tapUnit(context, state, index, editor) },
                     onLongClick = {
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        menuFor = index
+                        openUnitSheet(state, index, editor)
                     },
                 )
             }
@@ -527,12 +534,6 @@ fun UnitRows(
                 if (record != null) {
                     Text(shortDate(record.date, today), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                 }
-                UnitLongPressMenu(
-                    expanded = menuFor == index,
-                    onDismiss = { menuFor = null },
-                    onLink = { openLink(context, state.linkFor(index)) },
-                    onNote = { state.noteTargetFor(index, state.today)?.let(editor.open) },
-                )
             }
         }
     }

@@ -83,6 +83,7 @@ import app.jwhabits.ui.units.NextRoundDialog
 import app.jwhabits.ui.units.NextRowFor
 import app.jwhabits.ui.units.UnitCells
 import app.jwhabits.ui.units.UnitDatePickerDialog
+import app.jwhabits.ui.units.UnitHint
 import app.jwhabits.ui.units.UnitTopBar
 import app.jwhabits.ui.units.UnitUiState
 import app.jwhabits.ui.units.UnitViewModel
@@ -279,6 +280,7 @@ private fun ChapterGrid(
             onPickDate = { dateTarget = it },
             modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
         )
+        UnitHint()
     }
 
     dateTarget?.let { index ->

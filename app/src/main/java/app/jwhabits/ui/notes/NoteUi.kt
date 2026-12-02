@@ -32,7 +32,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -59,6 +61,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.jwhabits.JwHabitsApp
+import app.jwhabits.data.AppDatabase
 import app.jwhabits.data.NoteEntity
 import app.jwhabits.data.NoteRepository
 import app.jwhabits.data.NoteTarget
@@ -67,6 +70,9 @@ import app.jwhabits.domain.NoteItem
 import app.jwhabits.domain.NoteList
 import app.jwhabits.ui.LocalUndoer
 import app.jwhabits.ui.units.OfferNote
+import app.jwhabits.ui.units.UnitDatePickerDialog
+import app.jwhabits.ui.units.UnitViewModel
+import app.jwhabits.ui.units.openLink
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -95,11 +101,24 @@ fun NoteDot(onFilled: Boolean, modifier: Modifier = Modifier, size: Int = 7) {
     Box(modifier.size(size.dp).background(if (onFilled) scheme.onPrimary else scheme.tertiary, CircleShape))
 }
 
-/** 入力シート（1行・60字）。保存で閉じる。空で保存すると削除。 */
+/**
+ * 単位のシート：「読んだ」のON/OFF（今の周の単位のときだけ）と、ひとこと（1行・60字）。
+ * 保存で閉じる。空で保存すると削除。閉じるだけなら文字は保存しない（スイッチはすぐ反映）。
+ * vm があり、今の周の数あり資料の単位なら「読んだ」の行を出す。
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NoteSheet(target: NoteTarget, onDismiss: () -> Unit) {
+fun NoteSheet(target: NoteTarget, vm: UnitViewModel?, onDismiss: () -> Unit) {
     val repo = noteRepo()
+    val context = LocalContext.current
+    val unitState = vm?.state?.collectAsStateWithLifecycle()?.value
+    val index = target.unitIndex
+    val showRead = vm != null && unitState != null && unitState.loaded && index != null &&
+        !unitState.countless && unitState.round == target.round
+    val record = if (showRead && index != null) unitState?.read?.get(index) else null
+    val link = if (showRead && index != null) unitState?.linkFor(index) else null
+    val subtitle = if (showRead && target.materialId != AppDatabase.MATERIAL_BIBLE_READING) unitState?.material?.title else null
+    var pickDate by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var existing by remember(target) { mutableStateOf<NoteEntity?>(null) }
     var previous by remember(target) { mutableStateOf<List<NoteEntity>>(emptyList()) }
@@ -116,7 +135,7 @@ fun NoteSheet(target: NoteTarget, onDismiss: () -> Unit) {
         loaded = true
     }
     LaunchedEffect(loaded) {
-        if (!loaded) return@LaunchedEffect
+        if (!loaded || !target.autoFocus) return@LaunchedEffect
         delay(100)
         try { focus.requestFocus() } catch (_: IllegalStateException) { }
         keyboard?.show()
@@ -133,6 +152,24 @@ fun NoteSheet(target: NoteTarget, onDismiss: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(target.title, style = MaterialTheme.typography.titleMedium)
+            if (subtitle != null) {
+                Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (showRead && index != null && vm != null) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("読んだ", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    Switch(checked = record != null, onCheckedChange = { vm.setRead(index, it) })
+                }
+                if (record != null) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "${NoteList.shortJa(record.date)}に読んだ", Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        TextButton(onClick = { pickDate = true }) { Text("日を直す") }
+                    }
+                }
+            }
             previous.forEach { p ->
                 Text(
                     "前回（${NoteList.slashDate(p.date)}）：${p.text}",
@@ -151,13 +188,26 @@ fun NoteSheet(target: NoteTarget, onDismiss: () -> Unit) {
                 keyboardActions = KeyboardActions(onDone = { save() }),
             )
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (link != null) {
+                    OutlinedButton(onClick = { openLink(context, link) }) { Text("JW Libraryで開く") }
+                }
+                Box(Modifier.weight(1f))
                 if (existing != null) {
                     TextButton(onClick = { scope.launch { repo.delete(target); onDismiss() } }) { Text("削除") }
                 }
-                Box(Modifier.weight(1f))
                 Button(onClick = { save() }) { Text("保存") }
             }
         }
+    }
+
+    if (pickDate && record != null && index != null && vm != null) {
+        UnitDatePickerDialog(
+            title = target.title,
+            initial = record.date,
+            today = vm.today(),
+            onSave = { vm.setDate(index, it) },
+            onDismiss = { pickDate = false },
+        )
     }
 }
 

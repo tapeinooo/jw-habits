@@ -104,6 +104,11 @@ class UnitViewModel(private val repo: UnitRepository, private val notes: NoteRep
         }
     }
 
+    /** 「読んだ」のON/OFF（シート用）。ONは今日の日付で記録、OFFは記録を消す。ひとことは消さない。 */
+    fun setRead(index: Int, read: Boolean) = viewModelScope.launch {
+        if (state.value.read.containsKey(index) != read) repo.toggle(index)
+    }
+
     /** まとめて記録。「ひとこと」は範囲の最後の単位に付く。 */
     fun markRange(indices: Collection<Int>, onUndo: OfferNote) = viewModelScope.launch {
         val s = state.value

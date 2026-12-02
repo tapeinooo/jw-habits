@@ -56,7 +56,7 @@ object Updater {
             val assets = j.optJSONArray("assets") ?: return null
             val apk = (0 until assets.length()).map { assets.getJSONObject(it) }
                 .firstOrNull { it.optString("name").endsWith(".apk") } ?: return null
-            return Release(tag, tag.removePrefix("v"), apk.getString("browser_download_url"), j.optString("body"))
+            return Release(tag, tag.removePrefix("v"), apk.getString("browser_download_url"), cleanNotes(j.optString("body")))
         } finally {
             c.disconnect()
         }
@@ -133,3 +133,10 @@ object Updater {
         return true
     }
 }
+
+/** 更新の知らせに出す説明から、作業用の行（Co-Authored-By: など）を除く。 */
+internal fun cleanNotes(body: String): String =
+    body.lines()
+        .filterNot { it.trimStart().startsWith("Co-Authored-By:", ignoreCase = true) || it.trimStart().startsWith("Claude-Session:", ignoreCase = true) }
+        .joinToString("\n")
+        .trim()

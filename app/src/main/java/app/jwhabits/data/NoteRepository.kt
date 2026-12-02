@@ -14,6 +14,8 @@ data class NoteTarget(
     val unitIndex: Int?,
     val date: LocalDate,
     val title: String,
+    /** 開いたらすぐ入力欄にキーボードを出す（長押しで開いたときは出さない：「読んだ」だけ切り替えたいこともあるので）。 */
+    val autoFocus: Boolean = true,
 )
 
 /** 「ひとこと」。記録（UnitRepository）とは独立で、記録を元に戻してもメモは残る。 */
