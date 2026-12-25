@@ -10,7 +10,7 @@ import app.jwhabits.data.CalendarRepository
 import app.jwhabits.data.NoteRepository
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flowOf
-import app.jwhabits.domain.Streak
+import app.jwhabits.domain.Lamp
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -28,8 +28,8 @@ data class CalendarUiState(
     val month: YearMonth,
     val today: LocalDate,
     val marks: Map<LocalDate, Set<DayMark>> = emptyMap(),
-    val bibleStreak: Int = 0,
-    val studyStreak: Int = 0,
+    val bibleOil: Int = 0,
+    val studyOil: Int = 0,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -41,14 +41,14 @@ class TodayViewModel(
     private val month = MutableStateFlow(YearMonth.from(initialToday))
 
     val state: StateFlow<CalendarUiState> = month.flatMapLatest { ym ->
-        combine(repo.bibleDates, repo.studyDates, repo.serviceDates(ym), repo.todayFlow) { bible, study, service, today ->
+        combine(repo.bibleChapters, repo.studyDates, repo.serviceDates(ym), repo.todayFlow) { bible, study, service, today ->
             val marks = HashMap<LocalDate, MutableSet<DayMark>>()
             fun add(dates: Set<LocalDate>, mark: DayMark) =
                 dates.filter { YearMonth.from(it) == ym }.forEach { marks.getOrPut(it) { linkedSetOf() }.add(mark) }
-            add(bible, DayMark.BIBLE)
+            add(bible.keys, DayMark.BIBLE)
             add(study, DayMark.STUDY)
             add(service, DayMark.SERVICE)
-            CalendarUiState(ym, today, marks, Streak.count(bible, today), Streak.count(study, today))
+            CalendarUiState(ym, today, marks, Lamp.bible(bible, today), Lamp.study(study, today))
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CalendarUiState(month.value, initialToday))
 

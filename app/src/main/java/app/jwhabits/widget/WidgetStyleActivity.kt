@@ -7,6 +7,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -53,11 +54,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
 import app.jwhabits.ui.JwHabitsTheme
+import app.jwhabits.ui.flameRes
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -243,6 +246,9 @@ class WidgetStyleActivity : ComponentActivity() {
         }
     }
 
+    /** 見本の炎に使う油の量（中くらい）。 */
+    private val PREVIEW_OIL = 4
+
     /** done = null は済んだ／まだの印を出さない（奉仕）。文字はウィジェットと同じ dp の大きさ。 */
     @Composable
     private fun PreviewTile(
@@ -272,7 +278,10 @@ class WidgetStyleActivity : ComponentActivity() {
             }
             if (done != null) {
                 Box(Modifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.TopEnd) {
-                    if (done) Text("✓", color = ink, fontSize = sz(22), fontWeight = FontWeight.Bold)
+                    if (done) Image(
+                        painterResource(flameRes(PREVIEW_OIL)), contentDescription = null,
+                        modifier = Modifier.size((28 * scale).dp),
+                    )
                     else Box(Modifier.size((10 * scale).dp).clip(CircleShape).background(Color(0xFFFF4D4F)))
                 }
             }

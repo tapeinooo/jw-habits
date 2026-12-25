@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ともしび：種火 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#E5532D"
+        android:strokeColor="#FFB38A"
+        android:strokeWidth="0.8"
+        android:pathData="M12,17 C14.2,17 15.5,18.1 15.5,19.5 C15.5,21 14.2,22 12,22 C9.8,22 8.5,21 8.5,19.5 C8.5,18.1 9.8,17 12,17 Z" />
+    <path
+        android:fillColor="#FF8A50"
+        android:pathData="M12,18.8 C13,18.8 13.6,19.3 13.6,19.9 C13.6,20.6 13,21 12,21 C11,21 10.4,20.6 10.4,19.9 C10.4,19.3 11,18.8 12,18.8 Z" />
+</vector>

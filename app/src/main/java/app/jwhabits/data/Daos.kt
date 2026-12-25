@@ -61,9 +61,9 @@ interface UnitRecordDao {
     @Query("SELECT COUNT(*) FROM unit_record WHERE materialId = :materialId AND date = :date")
     suspend fun getCountOn(materialId: Long, date: LocalDate): Int
 
-    /** 資料の記録がある日（どの周でも）。カレンダーと連続日数用。 */
-    @Query("SELECT DISTINCT date FROM unit_record WHERE materialId = :materialId")
-    fun observeDates(materialId: Long): Flow<List<LocalDate>>
+    /** 日ごとの記録の数（どの周も合わせて）。カレンダーとともしび用。 */
+    @Query("SELECT date, COUNT(*) AS count FROM unit_record WHERE materialId = :materialId GROUP BY date")
+    fun observeDateCounts(materialId: Long): Flow<List<DateCount>>
 
     @Query("SELECT * FROM unit_record WHERE id = :id")
     suspend fun getById(id: Long): UnitRecordEntity?
@@ -115,6 +115,7 @@ interface HabitDao {
 }
 
 data class MaterialCount(val materialId: Long, val count: Int)
+data class DateCount(val date: LocalDate, val count: Int)
 
 @Dao
 interface DayRecordDao {

@@ -1,5 +1,6 @@
 package app.jwhabits.ui.today
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,14 +32,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.jwhabits.data.AppDatabase
 import app.jwhabits.domain.CalendarMath
+import app.jwhabits.domain.Lamp
 import app.jwhabits.domain.ServiceMath
 import app.jwhabits.ui.LocalUndoer
+import app.jwhabits.ui.flameRes
 import app.jwhabits.ui.service.ServiceViewModel
 import app.jwhabits.ui.study.CurrentMaterialNext
 import app.jwhabits.ui.study.StudyViewModel
@@ -58,7 +64,7 @@ private fun DayMark.label(): String = when (this) {
     DayMark.SERVICE -> "奉仕"
 }
 
-/** 今日の画面。状態3つ → 次の章・次の研究 → カレンダー → 連続日数（小さく）。 */
+/** 今日の画面。状態3つ → 次の章・次の研究 → カレンダー → ひとこと。通読と研究には「ともしび」を出す（今日やると炎に色がつく。大きさは油の量）。 */
 @Composable
 fun TodayScreen(
     onOpenBible: () -> Unit,
@@ -93,11 +99,15 @@ fun TodayScreen(
             title = "聖書通読",
             status = if (state.todayCount > 0) "今日 ${state.todayCount}章" else "まだ",
             onClick = onOpenBible,
+            oil = cal.bibleOil,
+            lit = state.todayCount > 0,
         )
         StatusRow(
             title = "個人研究",
             status = if (studied) "研究した" else "まだ",
             onClick = onOpenStudy,
+            oil = cal.studyOil,
+            lit = studied,
         ) {
             if (studied) {
                 Button(onClick = { study.toggleToday(undoer::offer) }, modifier = Modifier.height(44.dp)) {
@@ -121,15 +131,7 @@ fun TodayScreen(
 
         CalendarCard(cal, onMove = calendar::moveMonth)
 
-        val streaks = listOfNotNull(
-            "通読 ${cal.bibleStreak}日連続".takeIf { cal.bibleStreak >= 2 },
-            "研究 ${cal.studyStreak}日連続".takeIf { cal.studyStreak >= 2 },
-        )
         NotesEntry(noteCount, onOpenNotes)
-
-        streaks.forEach {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
-        }
     }
 }
 
@@ -144,18 +146,34 @@ private fun NotesEntry(count: Int, onClick: () -> Unit) {
     }
 }
 
+/** まだの日の炎は灰色にする。 */
+private val UnlitFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
+
 @Composable
 private fun StatusRow(
     title: String,
     status: String,
     onClick: (() -> Unit)?,
+    oil: Int? = null,
+    lit: Boolean = false,
     action: (@Composable () -> Unit)? = null,
 ) {
     val content: @Composable () -> Unit = {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (oil != null) {
+                Image(
+                    painterResource(flameRes(oil)), contentDescription = "ともしび ${Lamp.label(oil)}",
+                    modifier = Modifier.padding(end = 12.dp).size(32.dp),
+                    alpha = if (lit) 1f else 0.5f,
+                    colorFilter = if (lit) null else UnlitFilter,
+                )
+            }
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(status, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    if (oil == null) status else "$status ・ ${Lamp.label(oil)}",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             action?.invoke()
         }

@@ -15,9 +15,9 @@ class CalendarRepository(db: AppDatabase, clock: DayClock) {
 
     val todayFlow: Flow<LocalDate> = clock.todayFlow
 
-    /** 聖書通読の記録がある日（どの周でも）。 */
-    val bibleDates: Flow<Set<LocalDate>> =
-        units.observeDates(AppDatabase.MATERIAL_BIBLE_READING).map { it.toSet() }
+    /** 聖書通読の記録がある日と、その日の章の数（どの周も合わせて）。 */
+    val bibleChapters: Flow<Map<LocalDate, Int>> =
+        units.observeDateCounts(AppDatabase.MATERIAL_BIBLE_READING).map { list -> list.associate { it.date to it.count } }
 
     /** 「今日研究した」を付けた日。 */
     val studyDates: Flow<Set<LocalDate>> = days.observeDates(AppDatabase.HABIT_STUDY).map { it.toSet() }

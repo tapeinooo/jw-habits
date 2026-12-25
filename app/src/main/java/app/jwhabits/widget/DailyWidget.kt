@@ -3,46 +3,52 @@ package app.jwhabits.widget
 import android.content.Context
 import android.util.TypedValue
 import android.view.Gravity
-import androidx.glance.layout.fillMaxWidth
-import androidx.glance.layout.height
 import android.widget.RemoteViews
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.ui.graphics.toArgb
-import androidx.glance.LocalContext
-import androidx.glance.appwidget.AndroidRemoteViews
-import app.jwhabits.R
 import androidx.compose.ui.graphics.Color
-import androidx.glance.layout.Box
-import androidx.glance.unit.ColorProvider
-import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
 import androidx.glance.action.Action
 import androidx.glance.action.clickable
+import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.RowScope
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
 import androidx.glance.layout.padding
+import androidx.glance.layout.size
 import androidx.glance.layout.width
+import androidx.glance.unit.ColorProvider
 import app.jwhabits.JwHabitsApp
+import app.jwhabits.R
+import app.jwhabits.domain.Lamp
 import app.jwhabits.ui.Tab
+import app.jwhabits.ui.flameRes
+import kotlinx.coroutines.flow.first
 import java.time.YearMonth
 
 /**
  * 「今日の3つ」ウィジェット（1行）。
  * 左：聖書通読の次の章（シルバー）、中：今使っている資料の次（紺）、右：今月の奉仕時間とレッスンの数（透明）。
- * ラベルは出さず中身だけ。通読と研究は、まだの日は赤い点、済んだら ✓。背景の濃さは設定画面で。タップでそれぞれのタブを開く。
+ * ラベルは出さず中身だけ。通読と研究は、まだの日は赤い点、済んだら「ともしび」の炎（続けているほど大きい）。背景の濃さは設定画面で。タップでそれぞれのタブを開く。
  */
 class DailyWidget : GlanceAppWidget() {
     data class Data(
@@ -58,6 +64,8 @@ class DailyWidget : GlanceAppWidget() {
         val alphaStudy: Float = 1f,
         val alphaService: Float = 0f,
         val textScale: Float = 1f,
+        val bibleOil: Int = 0,
+        val studyOil: Int = 0,
     )
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -72,13 +80,13 @@ class DailyWidget : GlanceAppWidget() {
             ) {
                 Tile(
                     done = d.bibleDone, bg = SILVER, fg = SILVER_INK, alpha = d.alphaBible,
-                    big = d.bibleNumber, small = d.bibleBook,
+                    big = d.bibleNumber, small = d.bibleBook, oil = d.bibleOil,
                     onClick = WidgetIntents.openApp(context, Tab.BIBLE.name),
                 )
                 Spacer(GlanceModifier.width(8.dp))
                 Tile(
                     done = d.studyDone, bg = NAVY, fg = NAVY_INK, alpha = d.alphaStudy,
-                    big = d.studyNumber, small = d.studyText,
+                    big = d.studyNumber, small = d.studyText, oil = d.studyOil,
                     onClick = WidgetIntents.openApp(context, Tab.STUDY.name),
                 )
                 Spacer(GlanceModifier.width(8.dp))
@@ -102,7 +110,10 @@ class DailyWidget : GlanceAppWidget() {
         val marks = WidgetData.todayMarks(app)
         val bible = WidgetData.bibleNext(app)
         val study = WidgetData.studyNext(app)
-        val ym = YearMonth.from(app.clock.today())
+        val today = app.clock.today()
+        val ym = YearMonth.from(today)
+        val bibleOil = Lamp.bible(app.calendar.bibleChapters.first(), today)
+        val studyOil = Lamp.study(app.calendar.studyDates.first(), today)
         val timer = WidgetData.timer(app)
         val lessons = app.db.serviceDao().getMonth(ym.toString())?.bibleStudies ?: 0
         val (bBook, bNum) = when {
@@ -122,6 +133,7 @@ class DailyWidget : GlanceAppWidget() {
             WidgetStyle.get(app, WidgetStyle.Tile.STUDY) / 100f,
             WidgetStyle.get(app, WidgetStyle.Tile.SERVICE) / 100f,
             WidgetStyle.textScale(app) / 100f,
+            bibleOil, studyOil,
         )
     }
 
@@ -175,11 +187,13 @@ private fun T(text: String, size: Int, color: Color, maxLines: Int = 1, gravity:
 
 /**
  * 背景は設定した濃さのまま（済んでも薄くしない）。
- * まだ：右上に赤い点で注意。済んだ：右上に ✓。文字は透過しない。
+ * まだ：右上に赤い点で注意。済んだ：右上にともしびの炎。文字は透過しない。
  * 番号があれば大きく、名前は上に小さく。番号がなければ名前を大きく。
  */
 @Composable
-private fun RowScope.Tile(done: Boolean, bg: Color, fg: Color, alpha: Float, big: String, small: String, onClick: Action) {
+private fun RowScope.Tile(
+    done: Boolean, bg: Color, fg: Color, alpha: Float, big: String, small: String, oil: Int, onClick: Action,
+) {
     // 文字は透過させない。背景が薄いときだけ壁紙の上で読める白にする
     val ink = if (alpha < 0.4f) Color.White else fg
     Box(
@@ -199,7 +213,14 @@ private fun RowScope.Tile(done: Boolean, bg: Color, fg: Color, alpha: Float, big
             }
         }
         Box(GlanceModifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 6.dp), contentAlignment = Alignment.TopEnd) {
-            if (done) T("✓", 22, ink, gravity = Gravity.END) else T("●", 16, ALERT, gravity = Gravity.END)
+            if (done) {
+                Image(
+                    provider = ImageProvider(flameRes(oil)), contentDescription = "済んだ ともしび ${Lamp.label(oil)}",
+                    modifier = GlanceModifier.size((28 * LocalTextScale.current).dp),
+                )
+            } else {
+                T("●", 16, ALERT, gravity = Gravity.END)
+            }
         }
     }
 }

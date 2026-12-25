@@ -2,7 +2,6 @@ package app.jwhabits
 
 import app.jwhabits.domain.CalendarMath
 import app.jwhabits.domain.DayClock
-import app.jwhabits.domain.Streak
 import app.jwhabits.widget.WidgetUndoRules
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -36,24 +35,6 @@ class TodayLogicTest {
         assertEquals(4, CalendarMath.leadingBlanks(YearMonth.of(2024, 2)))
         assertEquals(29, CalendarMath.daysInMonth(YearMonth.of(2024, 2)))
         CalendarMath.weeks(YearMonth.of(2024, 2)).forEach { assertEquals(7, it.size) }
-    }
-
-    private val today = LocalDate.of(2026, 11, 13)
-    private fun days(vararg back: Int) = back.map { today.minusDays(it.toLong()) }.toSet()
-
-    @Test fun streakCountsFromToday() {
-        assertEquals(3, Streak.count(days(0, 1, 2), today))
-    }
-
-    @Test fun streakTodayMissingCountsFromYesterday() {
-        assertEquals(2, Streak.count(days(1, 2), today))
-    }
-
-    @Test fun streakStopsAtGap() {
-        assertEquals(2, Streak.count(days(0, 1, 3, 4), today))
-        assertEquals(0, Streak.count(days(2, 3), today))
-        assertEquals(0, Streak.count(emptySet(), today))
-        assertEquals(1, Streak.count(days(0), today))
     }
 
     @Test fun nextCutoff() {

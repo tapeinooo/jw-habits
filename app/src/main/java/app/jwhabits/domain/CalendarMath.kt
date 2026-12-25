@@ -21,20 +21,3 @@ object CalendarMath {
 
     fun isSunday(d: LocalDate) = d.dayOfWeek == DayOfWeek.SUNDAY
 }
-
-/** 連続日数。 */
-object Streak {
-    /**
-     * 今日から数えて、記録のある日が何日続いているか。
-     * 今日にまだ記録がなければ昨日から数える（今日が終わるまでは途切れていない）。
-     */
-    fun count(dates: Set<LocalDate>, today: LocalDate): Int {
-        var day = if (today in dates) today else today.minusDays(1)
-        var n = 0
-        while (day in dates) {
-            n++
-            day = day.minusDays(1)
-        }
-        return n
-    }
-}
